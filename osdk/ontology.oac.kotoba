@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-pak
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.pakmarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-pak")
+  (:iri-base "https://itonami.cloud/ns/pak-market-entry-compliance#")
+
+  (class :pak-market-entry-compliance/MarketEntryEntity
+    (:extends [:kotoba/Resource])
+    (:implements [:pak-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :pak-market-entry-compliance/entityId)
+    (:required [:pak-market-entry-compliance/entityId :pak-market-entry-compliance/legalName :pak-market-entry-compliance/ntnNumber :pak-market-entry-compliance/incorporationDate :pak-market-entry-compliance/isSme :pak-market-entry-compliance/sectorCode])
+    (:invariant "An entity must have a verified NTN before any market-entry phase can be advanced beyond registration.")
+    (:meaning "governor"))
+
+  (class :pak-market-entry-compliance/StatuteRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:pak-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :pak-market-entry-compliance/statuteId)
+    (:required [:pak-market-entry-compliance/statuteId :pak-market-entry-compliance/iso3Code :pak-market-entry-compliance/statuteTitle :pak-market-entry-compliance/sourceUrl :pak-market-entry-compliance/retrievedAt :pak-market-entry-compliance/isVerified :pak-market-entry-compliance/catalogEntryId])
+    (:invariant "Every statute record must cite a source URL that was actually fetched and read; entries without spec-basis must never be fabricated.")
+    (:meaning "validator"))
+
+  (class :pak-market-entry-compliance/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:pak-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :pak-market-entry-compliance/phaseId)
+    (:required [:pak-market-entry-compliance/phaseId :pak-market-entry-compliance/phaseName :pak-market-entry-compliance/status :pak-market-entry-compliance/startedAt :pak-market-entry-compliance/completedAt :pak-market-entry-compliance/governorRuleId :pak-market-entry-compliance/entityId :pak-market-entry-compliance/statuteId])
+    (:invariant "No culture catalog entry may exist without a source URL and retrievedAt timestamp; the summary must state only what the cited source confirm")
+    (:meaning "validator"))
+
+  (class :pak-market-entry-compliance/CultureCatalogEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:pak-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :pak-market-entry-compliance/catalogEntryId)
+    (:required [:pak-market-entry-compliance/catalogEntryId :pak-market-entry-compliance/iso3Code :pak-market-entry-compliance/category :pak-market-entry-compliance/itemName :pak-market-entry-compliance/summary :pak-market-entry-compliance/sourceUrl :pak-market-entry-compliance/retrievedAt])
+    (:invariant "Phase transitions are permitted only when the governing governor rule evaluates to true and all prerequisite phases are completed.")
+    (:meaning "governor"))
+
+  (class :pak-market-entry-compliance/ComplianceRegistry
+    (:extends [:kotoba/Resource])
+    (:implements [:pak-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :pak-market-entry-compliance/registryId)
+    (:required [:pak-market-entry-compliance/registryId :pak-market-entry-compliance/entityId :pak-market-entry-compliance/registrationStatus :pak-market-entry-compliance/lastAuditAt :pak-market-entry-compliance/documentCount :pak-market-entry-compliance/hasOutstandingTax])
+    (:invariant "Every compliance registry status change must produce an audit-ledger entry with a timestamp and the triggering rule or action.")
+    (:meaning "audit"))
+
+  (class :pak-market-entry-compliance/GovernorRule
+    (:extends [:kotoba/Resource])
+    (:implements [:pak-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :pak-market-entry-compliance/ruleId)
+    (:required [:pak-market-entry-compliance/ruleId :pak-market-entry-compliance/ruleName :pak-market-entry-compliance/ruleType :pak-market-entry-compliance/isActive :pak-market-entry-compliance/priority :pak-market-entry-compliance/lastModifiedAt :pak-market-entry-compliance/phaseId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A rule in the market-entry compliance governor that determines phase transitions, eligibility checks, and tax-verification outcomes."))
+
+  (relation :pak-market-entry-compliance/entityHasPhase
+    (:from :pak-market-entry-compliance/MarketEntryEntity)
+    (:to :pak-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :pak-market-entry-compliance/entityId))
+
+  (relation :pak-market-entry-compliance/phaseGovernedByRule
+    (:from :pak-market-entry-compliance/MarketEntryPhase)
+    (:to :pak-market-entry-compliance/GovernorRule)
+    (:foreign-key :pak-market-entry-compliance/phaseId))
+
+  (relation :pak-market-entry-compliance/entityInRegistry
+    (:from :pak-market-entry-compliance/MarketEntryEntity)
+    (:to :pak-market-entry-compliance/ComplianceRegistry)
+    (:foreign-key :pak-market-entry-compliance/entityId))
+
+  (relation :pak-market-entry-compliance/statuteSupportsPhase
+    (:from :pak-market-entry-compliance/StatuteRecord)
+    (:to :pak-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :pak-market-entry-compliance/statuteId))
+
+  (relation :pak-market-entry-compliance/catalogEntryForCountry
+    (:from :pak-market-entry-compliance/CultureCatalogEntry)
+    (:to :pak-market-entry-compliance/StatuteRecord)
+    (:foreign-key :pak-market-entry-compliance/catalogEntryId))
+
+  (action :pak-market-entry-compliance/register-market-entry-entity
+    (:target :pak-market-entry-compliance/MarketEntryEntity)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new market-entry entity record with NTN verification and SECP incorporation data, initiating the compliance workflow."))
+
+  (action :pak-market-entry-compliance/advance-market-entry-phase
+    (:target :pak-market-entry-compliance/MarketEntryPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transitions a market-entry phase to the next status based on governor rule evaluation and statute verification."))
+
+  (action :pak-market-entry-compliance/verify-statute-provenance
+    (:target :pak-market-entry-compliance/StatuteRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a statute record as verified after confirming the source URL was fetched and read, setting the retrievedAt timestamp."))
+
+  (action :pak-market-entry-compliance/submit-culture-catalog-entry
+    (:target :pak-market-entry-compliance/CultureCatalogEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Adds a new entry to the national culture catalog with mandatory source URL and retrieval timestamp, enforcing the no-fabrication invariant."))
+
+  (action :pak-market-entry-compliance/update-compliance-registry-status
+    (:target :pak-market-entry-compliance/ComplianceRegistry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Updates the registration status and audit-ledger timestamp for an entity's compliance registry record."))
+
+  (action :pak-market-entry-compliance/activate-governor-rule
+    (:target :pak-market-entry-compliance/GovernorRule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Enables or disables a governor rule, recording the modification timestamp and triggering re-evaluation of affected phases."))
+
+)
